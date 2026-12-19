@@ -20,7 +20,7 @@ Each check, the app compares what's open now with what it saw last time and aler
 
 ### Run it on GitHub (no computer needs to stay on)
 
-Put this folder in a private GitHub repository, add the key and alert settings under Settings > Secrets and variables > Actions, and the included workflow checks every 15 minutes. Use "Run workflow" on the Actions tab to try it straight away.
+Put this folder in a private GitHub repository, add the key and alert settings under Settings > Secrets and variables > Actions, and the included workflow checks every 15 minutes. Use "Run workflow" on the Actions tab to try it straight away; tick "Only send a test alert to your phone" to check notifications reach you. The ntfy topic is set in the workflow file (the repo is private); a `NTFY_TOPIC_URL` secret overrides it.
 
 ### Or run it on your own computer
 

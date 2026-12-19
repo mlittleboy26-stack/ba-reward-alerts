@@ -3,7 +3,12 @@ name: Check BA reward seats
 on:
   schedule:
     - cron: "*/15 * * * *"   # every 15 minutes (GitHub may run it a few minutes late)
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Only send a test alert to your phone"
+        type: boolean
+        default: false
 
 concurrency:
   group: ba-reward-check
@@ -15,23 +20,32 @@ jobs:
     timeout-minutes: 10
     env:
       HAS_KEY: ${{ secrets.SEATS_AERO_API_KEY != '' }}
+      # Private repo, so the ntfy topic lives here; a NTFY_TOPIC_URL secret overrides it.
+      NTFY_TOPIC_URL: ${{ secrets.NTFY_TOPIC_URL || 'https://ntfy.sh/ba-avios-015050125d' }}
     steps:
+      - name: Get code (test alert)
+        if: inputs.test_alert
+        uses: actions/checkout@v4
+      - name: Run test alert
+        if: inputs.test_alert
+        run: python3 ba_alerts.py --config config.toml --test-alert
+
       # Until the seats.aero key is added, runs end quietly instead of failing.
       - name: Waiting for API key
-        if: env.HAS_KEY != 'true'
+        if: env.HAS_KEY != 'true' && !inputs.test_alert
         run: echo "Add SEATS_AERO_API_KEY under Settings > Secrets and variables > Actions to start checking."
 
       - uses: actions/checkout@v4
-        if: env.HAS_KEY == 'true'
+        if: env.HAS_KEY == 'true' && !inputs.test_alert
 
       - uses: actions/setup-python@v5
-        if: env.HAS_KEY == 'true'
+        if: env.HAS_KEY == 'true' && !inputs.test_alert
         with:
           python-version: "3.12"
 
       # state.json remembers what was open last time, so only new seats alert.
       - name: Restore last state
-        if: env.HAS_KEY == 'true'
+        if: env.HAS_KEY == 'true' && !inputs.test_alert
         uses: actions/cache/restore@v4
         with:
           path: state.json
@@ -39,10 +53,9 @@ jobs:
           restore-keys: ba-state-
 
       - name: Check for new reward seats
-        if: env.HAS_KEY == 'true'
+        if: env.HAS_KEY == 'true' && !inputs.test_alert
         env:
           SEATS_AERO_API_KEY: ${{ secrets.SEATS_AERO_API_KEY }}
-          NTFY_TOPIC_URL: ${{ secrets.NTFY_TOPIC_URL }}
           NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -54,7 +67,7 @@ jobs:
         run: python ba_alerts.py --config config.toml
 
       - name: Save state
-        if: always() && env.HAS_KEY == 'true' && hashFiles('state.json') != ''
+        if: always() && env.HAS_KEY == 'true' && !inputs.test_alert && hashFiles('state.json') != ''
         uses: actions/cache/save@v4
         with:
           path: state.json
