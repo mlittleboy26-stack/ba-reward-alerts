@@ -1,0 +1,61 @@
+name: Check BA reward seats
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # every 15 minutes (GitHub may run it a few minutes late)
+  workflow_dispatch: {}
+
+concurrency:
+  group: ba-reward-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_KEY: ${{ secrets.SEATS_AERO_API_KEY != '' }}
+    steps:
+      # Until the seats.aero key is added, runs end quietly instead of failing.
+      - name: Waiting for API key
+        if: env.HAS_KEY != 'true'
+        run: echo "Add SEATS_AERO_API_KEY under Settings > Secrets and variables > Actions to start checking."
+
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true'
+
+      - uses: actions/setup-python@v5
+        if: env.HAS_KEY == 'true'
+        with:
+          python-version: "3.12"
+
+      # state.json remembers what was open last time, so only new seats alert.
+      - name: Restore last state
+        if: env.HAS_KEY == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: ba-state-${{ github.run_id }}
+          restore-keys: ba-state-
+
+      - name: Check for new reward seats
+        if: env.HAS_KEY == 'true'
+        env:
+          SEATS_AERO_API_KEY: ${{ secrets.SEATS_AERO_API_KEY }}
+          NTFY_TOPIC_URL: ${{ secrets.NTFY_TOPIC_URL }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+        run: python ba_alerts.py --config config.toml
+
+      - name: Save state
+        if: always() && env.HAS_KEY == 'true' && hashFiles('state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: ba-state-${{ github.run_id }}

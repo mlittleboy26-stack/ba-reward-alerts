@@ -1,0 +1,58 @@
+# BA reward flight alerts: what to watch.
+# Each [[watch]] block is one alert filter. Add as many as you like.
+#
+#   origins       airports or groups; defaults to LON (Heathrow, Gatwick, City)
+#   destinations  airports or groups (required)
+#   cabins        economy, premium, business, first
+#   start_date    "today", "2027-06-01" or "+30" (30 days from today)
+#   end_date      "release" = BA's 355-day booking horizon (catches new releases),
+#                 or a date like "2027-08-31"
+#   min_seats     only alert when at least this many seats are open (e.g. 2 for a couple)
+#   weekdays      optional, e.g. ["fri", "sat"]; leave out for any day
+#   both_directions  also watch the return direction
+
+[settings]
+# Where alerts go: console, ntfy, telegram, email (secrets are environment variables).
+notifiers = ["console", "ntfy"]
+# Programmes seats.aero reads BA-operated seats from.
+sources = ["american", "qantas"]
+carrier = "BA"
+state_file = "state.json"
+# false = the first run just records what is open now; you're alerted to changes after.
+alert_on_first_run = false
+
+# Your own airport groups, usable in origins/destinations.
+[settings.groups]
+# example: AUSTRALIA = ["SYD", "MEL", "BNE", "PER"]
+
+# BA flies Heathrow to Sydney as one flight (BA15 out, BA16 back) stopping in
+# Singapore. These three watches cover the whole journey and each half, so you
+# hear about seats on either leg even when the through journey isn't open.
+
+[[watch]]
+name = "Heathrow to Sydney via Singapore (whole journey)"
+origins = ["LHR"]
+destinations = ["SYD"]
+cabins = ["business"]   # voucher upgrade needs a free Business reward seat
+end_date = "release"
+direct_only = false        # the Singapore stop counts as a connection
+min_seats = 1
+both_directions = true
+
+[[watch]]
+name = "Heathrow to Singapore leg"
+origins = ["LHR"]
+destinations = ["SIN"]
+cabins = ["business"]   # voucher upgrade needs a free Business reward seat
+end_date = "release"
+min_seats = 1
+both_directions = true
+
+[[watch]]
+name = "Singapore to Sydney leg"
+origins = ["SIN"]
+destinations = ["SYD"]
+cabins = ["business"]   # voucher upgrade needs a free Business reward seat
+end_date = "release"
+min_seats = 1
+both_directions = true
